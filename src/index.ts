@@ -3,7 +3,7 @@ import { webhookSecret } from 'const/settings';
 import { PRICE_ALERT_CHAT_ID, PRICE_ALERT_TOPIC_ID } from 'const/chat';
 import { createBot } from 'libs/telegram';
 import { getPriceMessage } from 'libs/message-handler/price-message-handler';
-import { getLotteryMessage } from 'libs/message-handler/lottery-message-handler';
+import { sendLotteryMessage } from 'libs/message-handler/lottery-message-handler';
 
 const bot = createBot();
 
@@ -12,11 +12,9 @@ const postLotteryResults = async (scheduledTime: number) => {
   const { username } = await bot.getMe();
   if (username.toLowerCase() !== 'pengy_bot') return;
 
-  const message = await getLotteryMessage(new Date(scheduledTime));
-  await bot.sendMessage(PRICE_ALERT_CHAT_ID, message, {
+  await sendLotteryMessage(bot, PRICE_ALERT_CHAT_ID, {
     message_thread_id: PRICE_ALERT_TOPIC_ID,
-    link_preview_options: { is_disabled: true },
-  });
+  }, new Date(scheduledTime));
 };
 
 export default {

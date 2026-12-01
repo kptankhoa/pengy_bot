@@ -10,27 +10,45 @@ const drawDateFormat = new Intl.DateTimeFormat('en-GB', {
 });
 
 const prizes = [
-  { key: 'db', label: 'Đặc biệt', count: 1, digits: 6 },
-  { key: 'g1', label: 'Giải nhất', count: 1, digits: 5 },
-  { key: 'g2', label: 'Giải nhì', count: 1, digits: 5 },
-  { key: 'g3', label: 'Giải ba', count: 2, digits: 5 },
-  { key: 'g4', label: 'Giải tư', count: 7, digits: 5 },
-  { key: 'g5', label: 'Giải năm', count: 1, digits: 4 },
-  { key: 'g6', label: 'Giải sáu', count: 3, digits: 4 },
-  { key: 'g7', label: 'Giải bảy', count: 1, digits: 3 },
   { key: 'g8', label: 'Giải tám', count: 1, digits: 2 },
+  { key: 'g7', label: 'Giải bảy', count: 1, digits: 3 },
+  { key: 'g6', label: 'Giải sáu', count: 3, digits: 4 },
+  { key: 'g5', label: 'Giải năm', count: 1, digits: 4 },
+  { key: 'g4', label: 'Giải tư', count: 7, digits: 5 },
+  { key: 'g3', label: 'Giải ba', count: 2, digits: 5 },
+  { key: 'g2', label: 'Giải nhì', count: 1, digits: 5 },
+  { key: 'g1', label: 'Giải nhất', count: 1, digits: 5 },
+  { key: 'db', label: 'Đặc biệt', count: 1, digits: 6 },
 ];
 
-const formatStation = (name: string, data: Record<string, unknown>) => {
-  const lines = [name];
-  for (const prize of prizes) {
-    const numbers = data[prize.key];
-    if (!Array.isArray(numbers) || numbers.length !== prize.count || numbers.some(number =>
-      typeof number !== 'string' || number.length !== prize.digits || !/^\d+$/.test(number)
+const readStation = (name: string, data: Record<string, unknown>) => {
+  const results: Record<string, string[]> = {};
+  for (const { key, count, digits } of prizes) {
+    const numbers = data[key];
+    if (!Array.isArray(numbers) || numbers.length !== count || numbers.some(number =>
+      typeof number !== 'string' || number.length !== digits || !/^\d+$/.test(number)
     )) return;
-    lines.push(`${prize.label}: ${numbers.join(' · ')}`);
+    results[key] = numbers;
   }
-  return lines.join('\n');
+  return { name: name.trim(), results };
+};
+
+type Station = NonNullable<ReturnType<typeof readStation>>;
+
+const formatTable = (stations: Station[]) => {
+  const headers = stations.map(({ name }) => {
+    const text = name.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+    return `<th align="center">${text}</th>`;
+  });
+  const rows = prizes.map(({ key, label }) => {
+    const cells = stations.map(({ results }) => {
+      const numbers = results[key].join('<br>');
+      const content = key === 'g8' || key === 'db' ? `<b>${numbers}</b>` : numbers;
+      return `<td align="center">${content}</td>`;
+    });
+    return `<tr><td valign="middle">${label}</td>${cells.join('')}</tr>`;
+  });
+  return `<table bordered striped compact><tr><th>Hạng giải</th>${headers.join('')}</tr>${rows.join('')}</table>`;
 };
 
 type ApiDraw = { date: string; cityName?: string; data?: Record<string, unknown> };
@@ -60,9 +78,9 @@ const getApiResults = async (date: string, expectedStations: number) => {
     // The regional API flattens prize arrays across stations. The city endpoint identifies the station explicitly.
     const draw = await getDraw(`city/${slug}`);
     if (draw?.cityName !== slug || !draw.data) return;
-    return formatStation(name, draw.data);
+    return readStation(name, draw.data);
   }));
-  if (results.every(Boolean)) return results.join('\n\n');
+  if (results.every((station): station is Station => station !== undefined)) return results;
 };
 
 export const getLotteryMessage = async (now = new Date()): Promise<string> => {
@@ -70,20 +88,26 @@ export const getLotteryMessage = async (now = new Date()): Promise<string> => {
     drawDateFormat.formatToParts(now).map(({ type, value }) => [type, value]),
   );
   const date = `${day}/${month}/${year}`;
-  const header = `🎟 KẾT QUẢ XỔ SỐ MIỀN NAM · ${date}`;
+  const header = `<h3>🎟 KẾT QUẢ XỔ SỐ MIỀN NAM</h3><p>${date}</p>`;
   try {
     const results = await getApiResults(date, weekday === 'Sat' ? 4 : 3);
-    if (results) return `${header}\n\n${results}\n\nNguồn: Xổ Số VN · https://www.xosovnm.net/`;
-    return `${header}\n\nChưa có kết quả đầy đủ. Bạn có thể dùng /xs để kiểm tra lại sau.`;
+    if (results) return `${header}${formatTable(results)}<footer>Nguồn: <a href="https://www.xosovnm.net/">Xổ Số VN</a></footer>`;
+    return `${header}<p>Chưa có kết quả đầy đủ. Bạn có thể dùng /xs để kiểm tra lại sau.</p>`;
   } catch (error) {
     console.error('Lottery results request failed for Xổ Số VN', error);
-    return `${header}\n\nChưa truy cập được API Xổ Số VN. Bạn có thể dùng /xs để thử lại sau.`;
+    return `${header}<p>Chưa truy cập được API Xổ Số VN. Bạn có thể dùng /xs để thử lại sau.</p>`;
   }
 };
 
-export const onLotteryMessage = async (bot: ReturnType<typeof createBot>, msg: Message) =>
-  bot.sendMessage(msg.chat.id, await getLotteryMessage(), {
-    reply_to_message_id: msg.message_id,
+export const sendLotteryMessage = async (
+  bot: ReturnType<typeof createBot>,
+  chatId: number | string,
+  options: { message_thread_id?: number; reply_parameters?: { message_id: number } },
+  now?: Date,
+) => bot.sendRichMessage(chatId, await getLotteryMessage(now), options);
+
+export const onLotteryMessage = (bot: ReturnType<typeof createBot>, msg: Message) =>
+  sendLotteryMessage(bot, msg.chat.id, {
+    reply_parameters: { message_id: msg.message_id },
     message_thread_id: msg.message_thread_id,
-    link_preview_options: { is_disabled: true },
   });

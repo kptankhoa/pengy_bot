@@ -47,6 +47,14 @@ const sendMessage = async (chat_id: number | string, text: string, options: Reco
 // Same method names as node-telegram-bot-api so the message handlers stay unchanged.
 export const createBot = () => ({
   sendMessage,
+  sendRichMessage: (
+    chat_id: number | string,
+    html: string,
+    options: { message_thread_id?: number; reply_parameters?: { message_id: number } },
+  ) => {
+    stopTyping(chat_id);
+    return call('sendRichMessage', { chat_id, rich_message: { html }, ...options });
+  },
   sendSticker: (chat_id: number, sticker: string, options = {}) => (stopTyping(chat_id), call('sendSticker', { chat_id, sticker, ...options })),
   startTyping,
   getMe: (): Promise<{ username: string }> => call('getMe', {}),
