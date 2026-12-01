@@ -30,13 +30,18 @@ export default {
   },
   async scheduled(controller: ScheduledController, _env: unknown, ctx: ExecutionContext) {
     if (controller.cron === '* * * * *') {
-      return ctx.waitUntil(runMuteRestores().catch(console.error));
+      const scheduledAt = new Date(controller.scheduledTime);
+      // Reuse the existing trigger to publish at 17:00 Vietnam time (10:00 UTC).
+      if (scheduledAt.getUTCHours() === 10 && scheduledAt.getUTCMinutes() === 0) {
+        ctx.waitUntil(postLotteryResults(controller.scheduledTime));
+      }
+      ctx.waitUntil(runMuteRestores().catch(console.error));
+      return;
     }
-    if (controller.cron === '0 10 * * *') {
-      return ctx.waitUntil(postLotteryResults(controller.scheduledTime));
+    if (controller.cron === '0 2,8 * * *') {
+      ctx.waitUntil(getPriceMessage()
+        .then((message) => bot.sendMessage(PRICE_ALERT_CHAT_ID, message, { message_thread_id: PRICE_ALERT_TOPIC_ID }))
+        .catch((error) => console.error('Daily price notification failed', error)));
     }
-    ctx.waitUntil(getPriceMessage()
-      .then((message) => bot.sendMessage(PRICE_ALERT_CHAT_ID, message, { message_thread_id: PRICE_ALERT_TOPIC_ID }))
-      .catch((error) => console.error('Daily price notification failed', error)));
   }
 };
