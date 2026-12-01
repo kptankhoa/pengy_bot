@@ -5,6 +5,7 @@ export const collectionName = {
   other_config: 'other_configs',
   banned_keywords: 'banned_keywords',
   group_blocklists: 'group_blocklists',
+  dice_rounds: 'dice_rounds',
   chat_history: 'chat_histories',
   bot_reply_id_mode: 'bot_reply_id_mode',
   last_interaction_mode: 'last_interaction_mode',

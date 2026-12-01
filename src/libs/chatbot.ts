@@ -18,6 +18,7 @@ import {
   runMuteRestores,
 } from 'libs/chatbot/moderation-handler';
 import { onBlocklistCallback } from 'libs/message-handler/blocklist-message-handler';
+import { onDiceCallback } from 'libs/message-handler/dice-message-handler';
 
 const bot = createBot();
 export { runMuteRestores };
@@ -47,7 +48,7 @@ interface CallbackQuery {
   id: string;
   data?: string;
   from?: { id: number };
-  message?: { message_id: number; chat: { id: number; type?: string }; reply_to_message?: Message };
+  message?: { message_id: number; message_thread_id?: number; chat: { id: number; type?: string }; reply_to_message?: Message };
 }
 
 // Per-isolate guard against double taps on the same retry button
@@ -68,6 +69,9 @@ export const handleUpdate = async (update: { message?: Message; edited_message?:
   }
   if (callback?.data?.startsWith('bl:')) {
     return onBlocklistCallback(bot, callback);
+  }
+  if (callback?.data?.startsWith('dice:')) {
+    return onDiceCallback(bot, callback);
   }
   if (update.message?.text) {
     return run(update.message);

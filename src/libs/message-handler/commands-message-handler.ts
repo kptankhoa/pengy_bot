@@ -21,6 +21,7 @@ const getCommandsMessage = () => {
     's - Tìm kiếm web',
     'pr - Xem giá vàng, ngoại tệ, xăng dầu và lãi suất',
     'xs - Xem kết quả xổ số miền Nam trong ngày',
+    'dice - Đoán chẵn lẻ bằng xúc xắc trong nhóm',
     'ci - Xem thông tin nhóm và topic',
     'z - Xóa lịch sử trò chuyện',
     ...modeCommands,

@@ -21,6 +21,7 @@ const getHelpMessage = () => {
     '/s <câu hỏi> — tìm kiếm web',
     '/pr — xem giá vàng, ngoại tệ, xăng dầu và lãi suất',
     '/xs — xem kết quả xổ số miền Nam trong ngày',
+    '/dice — đoán chẵn lẻ trong nhóm, đoán đúng thì hạn chế blocklist 5 phút',
     '/ci — xem thông tin nhóm và topic',
     '/z <mode...> — xóa lịch sử trò chuyện của các mode đã chọn',
     ...(modeCommands.length ? ['', '💬 Các mode trò chuyện', ...modeCommands] : []),

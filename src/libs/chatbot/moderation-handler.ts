@@ -83,16 +83,19 @@ const verifyAdmin = async (msg: Message, purpose: 'blocklist' | 'moderation') =>
   return false;
 };
 
+export const muteGroupBlocklist = async (chatId: number) => {
+  const members = await getGroupBlocklist(chatId);
+  const muted = await Promise.all(members.map(({ userId }) => muteUser(chatId, userId)));
+  return { total: members.length, mutedMembers: members.filter((_, index) => muted[index]) };
+};
+
 const muteBlocklistedUsers = async (msg: Message) => {
-  const members = await getGroupBlocklist(msg.chat.id);
-  if (!members.length) {
+  const { total, mutedMembers } = await muteGroupBlocklist(msg.chat.id);
+  if (!total) {
     return bot.sendMessage(msg.chat.id, 'Blocklist nhóm đang trống.', { message_thread_id: msg.message_thread_id });
   }
 
-  const results = await Promise.all(
-    members.map(async (member) => ({ member, muted: await muteUser(msg.chat.id, member.userId) })),
-  );
-  const names = results.filter((result) => result.muted).map(({ member }) => getBlocklistName(member)).join(', ');
+  const names = mutedMembers.map(getBlocklistName).join(', ');
   return bot.sendMessage(
     msg.chat.id,
     names
@@ -163,6 +166,8 @@ export const handleBlockedUserMessage = async (
       return true;
     }
   }
+
+  if (BOT_COMMAND.DICE.test(msg.text)) return false;
 
   const blockCommands = isBlocklistSettingEnabled(member, 'blockCommands');
   if (blockCommands && msg.text.startsWith('/')) {

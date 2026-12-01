@@ -56,6 +56,8 @@ export const createBot = () => ({
     return call('sendRichMessage', { chat_id, rich_message: { html }, ...options });
   },
   sendSticker: (chat_id: number, sticker: string, options = {}) => (stopTyping(chat_id), call('sendSticker', { chat_id, sticker, ...options })),
+  sendDice: (chat_id: number, options: { message_thread_id?: number; reply_parameters: { message_id: number } }): Promise<{ dice: { value: number } }> =>
+    call('sendDice', { chat_id, emoji: '🎲', ...options }),
   startTyping,
   getMe: (): Promise<{ username: string }> => call('getMe', {}),
   answerCallbackQuery: (callback_query_id: string, options: Record<string, any> = {}) => call('answerCallbackQuery', { callback_query_id, ...options }).catch(console.error),

@@ -16,6 +16,7 @@ import { onHelpMessage } from './help-message-handler';
 import { onCommandsMessage } from './commands-message-handler';
 import { BOT_COMMAND } from 'const/chat';
 import { onBlocklistMessage } from './blocklist-message-handler';
+import { onDiceMessage } from './dice-message-handler';
 
 type TextMessageHandler = (bot: any, msg: Message) => unknown;
 
@@ -32,6 +33,7 @@ const textCommandHandlers: Array<[RegExp, TextMessageHandler]> = [
   [BOT_COMMAND.FUND, onFundMessage],
   [BOT_COMMAND.PRICE, onPriceMessage],
   [BOT_COMMAND.LOTTERY, onLotteryMessage],
+  [BOT_COMMAND.DICE, onDiceMessage],
   [BOT_COMMAND.CHAT_INFO, onChatInfoMessage],
   [BOT_COMMAND.NOTE, onNoteMessage],
   [BOT_COMMAND.BAN_WORD, onBanWordMessage],
