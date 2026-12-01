@@ -12,6 +12,7 @@ import { getGroupBlocklist, loadChatBots } from 'services';
 import { createBot } from 'libs/telegram';
 import { cached } from 'utils/cache-util';
 import {
+  handleBlockedUserEmoji,
   handleBlockedUserMessage,
   handleModerationCommand,
   runMuteRestores,
@@ -52,7 +53,7 @@ interface CallbackQuery {
 // Per-isolate guard against double taps on the same retry button
 const retrying = new Set<number>();
 
-export const handleUpdate = async (update: { message?: Message; callback_query?: CallbackQuery }) => {
+export const handleUpdate = async (update: { message?: Message; edited_message?: Message; callback_query?: CallbackQuery }) => {
   const callback = update.callback_query;
   if (callback?.data === 'retry') {
     await bot.answerCallbackQuery(callback.id);
@@ -71,6 +72,10 @@ export const handleUpdate = async (update: { message?: Message; callback_query?:
   if (update.message?.text) {
     return run(update.message);
   }
+  const message = update.edited_message ?? update.message;
+  if (message && message.chat.type !== 'private' && (message.text || message.caption)) {
+    return handleBlockedUserEmoji(message, await getGroupBlocklist(message.chat.id));
+  }
 };
 
 const run = async (msg: Message) => {
@@ -79,6 +84,7 @@ const run = async (msg: Message) => {
   );
   if (await handleModerationCommand(msg)) return;
   const groupBlockedUsers = msg.chat.type === 'private' ? [] : await getGroupBlocklist(msg.chat.id);
+  if (await handleBlockedUserEmoji(msg, groupBlockedUsers)) return;
   if (await handleBlockedUserMessage(msg, groupBlockedUsers)) return;
 
   const isForBot =

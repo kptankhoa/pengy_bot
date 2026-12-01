@@ -22,6 +22,8 @@ export interface Message {
         from?: { id: number; first_name?: string; username?: string },
     },
     text: string,
+    caption?: string,
+    caption_entities?: { type: string }[],
     photo: {
         file_id: string,
         file_unique_id: string,

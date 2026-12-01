@@ -6,7 +6,7 @@ import {
   recordMute,
   takeDueMuteRestores,
 } from 'libs/firebase';
-import { getBannedKeywords, getGroupBlocklist } from 'services';
+import { getBannedKeywords, getGroupBlocklist, isBlocklistSettingEnabled, type BlockedMember } from 'services';
 import { createBot } from 'libs/telegram';
 import {
   isBlocklistCommand,
@@ -15,6 +15,7 @@ import {
 
 const bot = createBot();
 const MUTE_SECONDS = 5 * 60;
+const EMOJI = /\p{Emoji_Presentation}|(?=\p{Emoji})\p{Extended_Pictographic}|[#*0-9]\uFE0F?\u20E3/u;
 const MUTED = Object.fromEntries(
   ['messages', 'audios', 'documents', 'photos', 'videos', 'video_notes', 'voice_notes', 'polls', 'other_messages'].map(
     (kind) => [`can_send_${kind}`, false],
@@ -52,6 +53,17 @@ const muteUser = (chatId: number, userId: number) =>
       console.error(error);
       return false;
     });
+
+const muteForViolation = async (msg: Message, member: BlockedMember, reason = '') => {
+  const muted = await muteUser(msg.chat.id, member.userId);
+  await bot.sendMessage(
+    msg.chat.id,
+    muted
+      ? `Bạn đã khóa mõm ${getBlocklistName(member)} 5p${reason}`
+      : 'Không thể hạn chế thành viên này. Kiểm tra quyền hạn chế thành viên của bot nhé.',
+    { reply_to_message_id: msg.message_id, message_thread_id: msg.message_thread_id },
+  );
+};
 
 const verifyAdmin = async (msg: Message, purpose: 'blocklist' | 'moderation') => {
   try {
@@ -143,30 +155,36 @@ export const handleBlockedUserMessage = async (
   if (!member) return false;
 
   const isBanWordCommand = BOT_COMMAND.BAN_WORD.test(msg.text);
-  if (msg.chat.type !== MessageType.PRIVATE && !isBanWordCommand && member.banOnBannedKeyword !== false) {
+  if (msg.chat.type !== MessageType.PRIVATE && !isBanWordCommand && isBlocklistSettingEnabled(member, 'banOnBannedKeyword')) {
     const containsBannedKeyword = (await getBannedKeywords())
       .some((word) => msg.text.toLowerCase().includes(word));
     if (containsBannedKeyword) {
-      const muted = await muteUser(msg.chat.id, msg.from.id);
-      await bot.sendMessage(
-        msg.chat.id,
-        muted
-          ? `Bạn đã khóa mõm ${getBlocklistName(member)} 5p`
-          : 'Không thể hạn chế thành viên này. Kiểm tra quyền hạn chế thành viên của bot nhé.',
-        { reply_to_message_id: msg.message_id, message_thread_id: msg.message_thread_id },
-      );
+      await muteForViolation(msg, member);
       return true;
     }
   }
 
-  if (member.blockCommands !== false && msg.text.startsWith('/')) {
+  const blockCommands = isBlocklistSettingEnabled(member, 'blockCommands');
+  if (blockCommands && msg.text.startsWith('/')) {
     await bot.sendMessage(msg.chat.id, blockedMessage, {
       reply_to_message_id: msg.message_id,
       message_thread_id: msg.message_thread_id,
     });
     return true;
   }
-  return member.blockCommands !== false;
+  return blockCommands;
+};
+
+export const handleBlockedUserEmoji = async (msg: Message, members: BlockedMember[]) => {
+  const member = members.find(({ userId }) => userId === msg.from?.id);
+  if (!member || !isBlocklistSettingEnabled(member, 'banOnEmoji')) return false;
+
+  const content = msg.text ?? msg.caption ?? '';
+  const entities = msg.entities ?? msg.caption_entities;
+  if (!EMOJI.test(content) && !entities?.some(entity => entity.type === 'custom_emoji')) return false;
+
+  await muteForViolation(msg, member, ' vì dùng emoji');
+  return true;
 };
 
 // Restores users to text-only permissions; cron may apply this up to a minute late.

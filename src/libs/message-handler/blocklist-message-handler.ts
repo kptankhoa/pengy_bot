@@ -2,15 +2,21 @@ import { Message } from 'models';
 import {
   addGroupBlockedMember,
   getGroupBlocklist,
+  isBlocklistSettingEnabled,
   removeGroupBlockedMember,
-  updateGroupBlockedMember,
+  toggleGroupBlockedMemberSetting,
+  type BlocklistSetting,
 } from 'services';
 import { BOT_COMMAND } from 'const/chat';
 
 const memberLabel = (member: { userId: number; name?: string; username?: string }) =>
   `${member.name || (member.username ? `@${member.username}` : 'Thành viên')} (${member.userId})`;
 
-const isEnabled = (value: boolean | undefined) => value !== false;
+const settingsByAction = {
+  keyword: 'banOnBannedKeyword',
+  emoji: 'banOnEmoji',
+  commands: 'blockCommands',
+} as const satisfies Record<string, BlocklistSetting>;
 
 const listOptions = (members: Awaited<ReturnType<typeof getGroupBlocklist>>) => ({
   inline_keyboard: [
@@ -22,24 +28,34 @@ const listOptions = (members: Awaited<ReturnType<typeof getGroupBlocklist>>) => 
   ]
 });
 
-const memberSettings = (member: Awaited<ReturnType<typeof getGroupBlocklist>>[number]) => ({
-  text: `Cài đặt chặn cho ${memberLabel(member)}\n\n` +
-    `Từ khóa cấm: ${isEnabled(member.banOnBannedKeyword) ? 'bật — hạn chế 5 phút' : 'tắt'}\n` +
-    `Lệnh bot: ${isEnabled(member.blockCommands) ? 'bị chặn' : 'được phép'}`,
-  reply_markup: {
-    inline_keyboard: [
-      [{
-        text: `${isEnabled(member.banOnBannedKeyword) ? '🟢' : '⚪️'} Hạn chế 5 phút khi dùng từ khóa cấm`,
-        callback_data: `bl:toggle:${member.userId}:keyword`,
-      }],
-      [{
-        text: `${isEnabled(member.blockCommands) ? '🟢' : '⚪️'} Chặn dùng command`,
-        callback_data: `bl:toggle:${member.userId}:commands`,
-      }],
-      [{ text: '⬅️ Quay lại blocklist', callback_data: 'bl:list' }],
-    ],
-  },
-});
+const memberSettings = (member: Awaited<ReturnType<typeof getGroupBlocklist>>[number]) => {
+  const keyword = isBlocklistSettingEnabled(member, 'banOnBannedKeyword');
+  const emoji = isBlocklistSettingEnabled(member, 'banOnEmoji');
+  const commands = isBlocklistSettingEnabled(member, 'blockCommands');
+  return {
+    text: `Cài đặt chặn cho ${memberLabel(member)}\n\n` +
+      `Từ khóa cấm: ${keyword ? 'bật — hạn chế 5 phút' : 'tắt'}\n` +
+      `Cấm emoji: ${emoji ? 'bật — hạn chế 5 phút' : 'tắt'}\n` +
+      `Lệnh bot: ${commands ? 'bị chặn' : 'được phép'}`,
+    reply_markup: {
+      inline_keyboard: [
+        [{
+          text: `${keyword ? '🟢' : '⚪️'} Hạn chế 5 phút khi dùng từ khóa cấm`,
+          callback_data: `bl:toggle:${member.userId}:keyword`,
+        }],
+        [{
+          text: `${emoji ? '🟢' : '⚪️'} Cấm emoji`,
+          callback_data: `bl:toggle:${member.userId}:emoji`,
+        }],
+        [{
+          text: `${commands ? '🟢' : '⚪️'} Chặn dùng command`,
+          callback_data: `bl:toggle:${member.userId}:commands`,
+        }],
+        [{ text: '⬅️ Quay lại blocklist', callback_data: 'bl:list' }],
+      ],
+    },
+  };
+};
 
 export const isBlocklistCommand = (text: string) => BOT_COMMAND.BLOCKLIST.test(text);
 
@@ -134,17 +150,12 @@ export const onBlocklistCallback = async (bot: any, callback: {
     return bot.editMessageText(chatId, callback.message!.message_id, settings.text, settings);
   }
 
-  const toggleMatch = data.match(/^bl:toggle:(\d+):(keyword|commands)$/);
+  const toggleMatch = data.match(/^bl:toggle:(\d+):(keyword|emoji|commands)$/);
   if (toggleMatch) {
     const userId = Number(toggleMatch[1]);
-    const target = (await getGroupBlocklist(chatId)).find(item => item.userId === userId);
-    if (!target) return bot.answerCallbackQuery(callback.id, { text: 'Thành viên không còn trong blocklist.', show_alert: true });
-    const setting = toggleMatch[2] === 'keyword' ? 'banOnBannedKeyword' : 'blockCommands';
-    const enabled = !isEnabled(target[setting]);
-    await updateGroupBlockedMember(chatId, userId, setting === 'banOnBannedKeyword'
-      ? { banOnBannedKeyword: enabled }
-      : { blockCommands: enabled });
-    const updated = (await getGroupBlocklist(chatId)).find(item => item.userId === userId)!;
+    const setting = settingsByAction[toggleMatch[2] as keyof typeof settingsByAction];
+    const updated = await toggleGroupBlockedMemberSetting(chatId, userId, setting);
+    if (!updated) return bot.answerCallbackQuery(callback.id, { text: 'Thành viên không còn trong blocklist.', show_alert: true });
     await bot.answerCallbackQuery(callback.id, { text: 'Đã cập nhật cài đặt.' });
     const settings = memberSettings(updated);
     return bot.editMessageText(chatId, callback.message!.message_id, settings.text, settings);
