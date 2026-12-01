@@ -39,7 +39,7 @@ const TEXT_ONLY = {
   can_manage_topics: false,
 };
 
-const getBlocklistName = (member: { name?: string; username?: string; userId: number }) =>
+export const getBlocklistName = (member: { name?: string; username?: string; userId: number }) =>
   member.name || (member.username ? `@${member.username}` : String(member.userId));
 
 const muteUser = (chatId: number, userId: number) =>
