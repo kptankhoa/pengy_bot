@@ -49,6 +49,7 @@ export const createBot = () => ({
   sendMessage,
   sendSticker: (chat_id: number, sticker: string, options = {}) => (stopTyping(chat_id), call('sendSticker', { chat_id, sticker, ...options })),
   startTyping,
+  getMe: (): Promise<{ username: string }> => call('getMe', {}),
   answerCallbackQuery: (callback_query_id: string, options: Record<string, any> = {}) => call('answerCallbackQuery', { callback_query_id, ...options }).catch(console.error),
   editMessageText: (chat_id: number, message_id: number, text: string, options: Record<string, any> = {}) =>
     call('editMessageText', { chat_id, message_id, text, ...options }),

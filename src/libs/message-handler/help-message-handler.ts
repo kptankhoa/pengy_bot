@@ -20,6 +20,7 @@ const getHelpMessage = () => {
     '/n <câu hỏi hoặc URL> — hỏi về tin tức hoặc đọc bài viết',
     '/s <câu hỏi> — tìm kiếm web',
     '/pr — xem giá vàng, ngoại tệ, xăng dầu và lãi suất',
+    '/xs — xem kết quả xổ số miền Nam trong ngày',
     '/ci — xem thông tin nhóm và topic',
     '/z <mode...> — xóa lịch sử trò chuyện của các mode đã chọn',
     ...(modeCommands.length ? ['', '💬 Các mode trò chuyện', ...modeCommands] : []),

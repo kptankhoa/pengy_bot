@@ -9,6 +9,7 @@ import { onFundMessage } from './fund-message-handler';
 import { onNoteMessage } from './note-message-handler';
 import { onSearchMessage } from './search-message-handler';
 import { onPriceMessage } from './price-message-handler';
+import { onLotteryMessage } from './lottery-message-handler';
 import { onChatInfoMessage } from './chat-info-message-handler';
 import { onBanWordMessage } from './ban-word-message-handler';
 import { onHelpMessage } from './help-message-handler';
@@ -30,6 +31,7 @@ const textCommandHandlers: Array<[RegExp, TextMessageHandler]> = [
   [BOT_COMMAND.DICT, onDictionaryMessage],
   [BOT_COMMAND.FUND, onFundMessage],
   [BOT_COMMAND.PRICE, onPriceMessage],
+  [BOT_COMMAND.LOTTERY, onLotteryMessage],
   [BOT_COMMAND.CHAT_INFO, onChatInfoMessage],
   [BOT_COMMAND.NOTE, onNoteMessage],
   [BOT_COMMAND.BAN_WORD, onBanWordMessage],

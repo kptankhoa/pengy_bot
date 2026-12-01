@@ -20,6 +20,7 @@ const getCommandsMessage = () => {
     'n - Hỏi về tin tức hoặc đọc bài viết',
     's - Tìm kiếm web',
     'pr - Xem giá vàng, ngoại tệ, xăng dầu và lãi suất',
+    'xs - Xem kết quả xổ số miền Nam trong ngày',
     'ci - Xem thông tin nhóm và topic',
     'z - Xóa lịch sử trò chuyện',
     ...modeCommands,
