@@ -7,11 +7,11 @@ import {
   MESSAGE_LIMIT,
   RETRY_TIMES
 } from 'const/settings';
-import { getChatBot } from 'services';
+import { getChatBot, loadChatBots } from 'services';
 import { searchWeb } from './web-search-service';
 import { getMessagesByTokens, getName, getUsedTokens } from 'utils';
 import { ChatMessage, RoleEnum } from 'models';
-import { getWebSearchToolPrompt } from 'const/prompts';
+import { getReactionPrompt, getWebSearchToolPrompt, REACTIONS } from 'const/prompts';
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -168,4 +168,18 @@ export const handleMessageRequest = async (chatHistory: ChatMessage[], chatMode:
     tool_choice: undefined
   }, getUsedTokens(finalMessages as ChatMessage[], 0), toolFlowStarted, TOOL_FLOW_BUDGET_MS);
   return finalResponse.content || defaultMessage;
+};
+
+const REACTION_BUDGET_MS = 8_000;
+
+export const pickReaction = async (text: string): Promise<string | undefined> => {
+  await loadChatBots();
+  const messages: ChatMessage[] = [
+    { role: RoleEnum.SYSTEM, content: getReactionPrompt(getChatBot('pengy').systemGuide), name: 'system' },
+    { role: RoleEnum.USER, content: text.slice(0, 1000), name: 'user' }
+  ];
+  const request = { messages, max_tokens: defaultMaxTokens, ...completeRequestConfig };
+  const { content } = await getReplyMessage(request, getUsedTokens(messages, 0), Date.now(), REACTION_BUDGET_MS);
+  // Anything else (NONE, chatter, the default error reply) means no reaction
+  return REACTIONS.find((emoji) => emoji === content?.trim());
 };

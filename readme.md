@@ -19,6 +19,8 @@ Use `/s <query>` in Telegram to search the web and get a Vietnamese answer with 
 
 Use `/xs` to view the day's Southern Vietnam lottery results from the public Xổ Số VN API. The Telegram bot `@pengy_bot` posts to the same topic as the price alerts daily at 17:00 Vietnam time.
 
+In groups, the bot occasionally reacts with an emoji to ordinary messages it finds shocking, funny or braindead (💩), at most about once every three minutes per group. Messages of 10+ characters are sent to the configured LLM, which judges them using the `pengy` character's prompt from Firestore.
+
 In a group, admins can manage that group's bot blocklist with `/blocklist`. Reply to a member's message with `/blocklist add` or use `/blocklist add <user_id>` to add them. The list has inline configuration and remove buttons; `/blocklist remove <user_id>` also works. Members on the list cannot interact with the bot in that group unless their settings allow it. `/ban` restricts every member currently on that group's blocklist for five minutes; `/free` lifts those restrictions. Each group's list is stored separately in Firestore.
 
 Admins can press the gear button next to a blocklisted member to configure them separately: restrict them for five minutes when they use a banned keyword, and block their bot commands. Both settings are enabled by default, preserving existing behavior. Disable command blocking to let that member use chatbot commands while banned-keyword moderation remains enabled. `/dice` is available even when command blocking is enabled. A correct guess restricts the group's blocklist for five minutes.

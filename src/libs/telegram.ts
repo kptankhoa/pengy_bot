@@ -64,6 +64,8 @@ export const createBot = () => ({
   editMessageText: (chat_id: number, message_id: number, text: string, options: Record<string, any> = {}) =>
     call('editMessageText', { chat_id, message_id, text, ...options }),
   deleteMessage: (chat_id: number, message_id: number) => call('deleteMessage', { chat_id, message_id }).catch(console.error),
+  setMessageReaction: (chat_id: number, message_id: number, emoji: string) =>
+    call('setMessageReaction', { chat_id, message_id, reaction: [{ type: 'emoji', emoji }] }),
   getStickerSet: (name: string) => call('getStickerSet', { name }),
   getChatMember: (chat_id: number, user_id: number) => call('getChatMember', { chat_id, user_id }),
   restrictChatMember: (chat_id: number, user_id: number, permissions: Record<string, boolean>, until_date: number) =>

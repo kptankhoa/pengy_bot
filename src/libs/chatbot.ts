@@ -8,7 +8,7 @@ import {
   ensureChatConfig,
   loadChatConfigs,
 } from 'libs/firebase';
-import { getGroupBlocklist, loadChatBots } from 'services';
+import { getGroupBlocklist, loadChatBots, pickReaction } from 'services';
 import { createBot } from 'libs/telegram';
 import { cached } from 'utils/cache-util';
 import {
@@ -82,6 +82,22 @@ export const handleUpdate = async (update: { message?: Message; edited_message?:
   }
 };
 
+const REACTION_COOLDOWN_MS = 3 * 60_000;
+// shortcut: per-isolate cooldown, move to Firestore if reactions come too often
+const lastReactionAt = new Map<number, number>();
+
+const reactToMessage = async (msg: Message) => {
+  const chatId = msg.chat.id;
+  const onCooldown = () => Date.now() - (lastReactionAt.get(chatId) ?? 0) < REACTION_COOLDOWN_MS;
+  // Very short messages ("ok", "haha") aren't worth an LLM call
+  if (msg.text.trim().length < 10 || onCooldown()) return;
+  const emoji = await pickReaction(msg.text);
+  // Another message may have got a reaction while the LLM was thinking
+  if (!emoji || onCooldown()) return;
+  lastReactionAt.set(chatId, Date.now());
+  await bot.setMessageReaction(chatId, msg.message_id, emoji);
+};
+
 const run = async (msg: Message) => {
   console.log(
     `user ${msg.from?.id} (@${msg.from?.username || msg.from?.first_name}) in ${msg.chat.type} ${msg.chat.id}`,
@@ -93,9 +109,10 @@ const run = async (msg: Message) => {
 
   const isForBot =
     msg.chat.type === 'private' || msg.text.startsWith('/') || String(msg.reply_to_message?.from?.id) === botId;
-  // As admin the bot sees every group message; like privacy mode, only answer commands and replies to the bot
+  // As admin the bot sees every group message; like privacy mode, only answer commands and replies to the bot.
+  // The rest may get an emoji reaction.
   if (msg.chat.type !== 'private' && !isForBot) {
-    return;
+    return reactToMessage(msg);
   }
   const stopTyping = bot.startTyping(msg.chat.id);
   try {
