@@ -7,7 +7,7 @@ import {
   MESSAGE_LIMIT,
   RETRY_TIMES
 } from 'const/settings';
-import { getChatBot, loadChatBots } from 'services';
+import { getChatBot } from 'services';
 import { searchWeb } from './web-search-service';
 import { getMessagesByTokens, getName, getUsedTokens } from 'utils';
 import { ChatMessage, RoleEnum } from 'models';
@@ -176,15 +176,17 @@ const REACTION_BUDGET_MS = 8_000;
 const bareEmoji = (text: string) => text.replace(/\uFE0F/g, '').trim();
 
 // With stickers, picks one of their emoji instead of a Telegram reaction
-export const pickReaction = async (text: string, stickers: string[] = []): Promise<string | undefined> => {
-  await loadChatBots();
+export const pickReaction = async (text: string, stickers: string[], requested: boolean): Promise<string | undefined> => {
   const messages: ChatMessage[] = [
-    { role: RoleEnum.SYSTEM, content: getReactionPrompt(getChatBot('pengy').systemGuide, stickers), name: 'system' },
+    { role: RoleEnum.SYSTEM, content: getReactionPrompt(stickers, requested), name: 'system' },
     { role: RoleEnum.USER, content: text.slice(0, 1000), name: 'user' }
   ];
   const request = { messages, max_tokens: defaultMaxTokens, ...completeRequestConfig };
   const { content } = await getReplyMessage(request, getUsedTokens(messages, 0), Date.now(), REACTION_BUDGET_MS);
   console.log(`reaction verdict: ${content?.trim().slice(0, 50)}`);
   // Anything else (NONE, chatter, the default error reply) means no reaction
-  return (stickers.length ? stickers : REACTIONS).find((emoji) => bareEmoji(emoji) === bareEmoji(content ?? ''));
+  const choices = stickers.length ? stickers : REACTIONS;
+  return choices.find((emoji) => bareEmoji(emoji) === bareEmoji(content ?? ''))
+    // An explicit request always gets something, even if the LLM failed
+    ?? (requested ? choices[Math.floor(Math.random() * choices.length)] : undefined);
 };

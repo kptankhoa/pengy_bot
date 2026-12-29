@@ -11,6 +11,7 @@ import {
 import { getGroupBlocklist, loadChatBots, pickReaction } from 'services';
 import { createBot } from 'libs/telegram';
 import { cached } from 'utils/cache-util';
+import { getReactRequest } from 'utils/react-request';
 import {
   handleBlockedUserEmoji,
   handleBlockedUserMessage,
@@ -88,24 +89,30 @@ const STICKER_CHANCE = 0.2;
 // shortcut: per-isolate cooldown, move to Firestore if reactions come too often
 const lastReactionAt = new Map<number, number>();
 
-const reactToMessage = async (msg: Message) => {
+const reactToMessage = async (msg: Message, request?: ReturnType<typeof getReactRequest>) => {
   const chatId = msg.chat.id;
-  const onCooldown = () => Date.now() - (lastReactionAt.get(chatId) ?? 0) < REACTION_COOLDOWN_MS;
+  const onCooldown = () => !request && Date.now() - (lastReactionAt.get(chatId) ?? 0) < REACTION_COOLDOWN_MS;
   // Very short messages ("ok", "haha") aren't worth an LLM call
-  if (msg.text.trim().length < 10 || onCooldown()) return;
-  const useSticker = Math.random() < STICKER_CHANCE;
+  if ((!request && msg.text.trim().length < 10) || onCooldown()) return;
+  // "react to this" sent as a reply is about the replied-to message, unless that is the bot's own
+  // or the topic header Telegram attaches to every topic message
+  const replied = msg.reply_to_message;
+  const subject = request && replied && !replied.forum_topic_created && String(replied.from?.id) !== botId ? replied : undefined;
+  const messageId = subject?.message_id ?? msg.message_id;
+  const text = subject ? `Request: ${msg.text.slice(0, 200)}\nMessage to react to: ${subject.text ?? subject.caption ?? '(no text)'}` : msg.text;
+  const useSticker = request ? request === 'sticker' : Math.random() < STICKER_CHANCE;
   if (useSticker) await loadStickers().catch(console.error);
-  const emoji = await pickReaction(msg.text, useSticker ? [...pepeStickerMap.keys()] : []);
+  const emoji = await pickReaction(text, useSticker ? [...pepeStickerMap.keys()] : [], !!request);
   // Another message may have got a reaction while the LLM was thinking
   if (!emoji || onCooldown()) return;
   lastReactionAt.set(chatId, Date.now());
   const stickerId = useSticker && pepeStickerMap.get(emoji);
-  const target = `${stickerId ? 'with sticker ' : ''}${emoji} to message ${msg.message_id} in ${chatId}`;
+  const target = `${stickerId ? 'with sticker ' : ''}${emoji} to message ${messageId} in ${chatId}`;
   try {
     if (stickerId) {
-      await bot.sendSticker(chatId, stickerId, { reply_to_message_id: msg.message_id });
+      await bot.sendSticker(chatId, stickerId, { reply_to_message_id: messageId });
     } else {
-      await bot.setMessageReaction(chatId, msg.message_id, emoji);
+      await bot.setMessageReaction(chatId, messageId, emoji);
     }
     console.log(`reacted ${target}`);
   } catch (error: any) {
@@ -125,6 +132,9 @@ const run = async (msg: Message) => {
 
   const isForBot =
     msg.chat.type === 'private' || msg.text.startsWith('/') || String(msg.reply_to_message?.from?.id) === botId;
+  // Also matches a username mention such as @pengy_bot
+  const reactRequest = isForBot || /(?:\b|_)bot\b/i.test(msg.text) ? getReactRequest(msg.text) : undefined;
+  if (reactRequest) return reactToMessage(msg, reactRequest);
   // As admin the bot sees every group message; like privacy mode, only answer commands and replies to the bot.
   // The rest may get an emoji reaction.
   if (msg.chat.type !== 'private' && !isForBot) {

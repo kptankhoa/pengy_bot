@@ -20,6 +20,9 @@ export interface Message {
     reply_to_message?: {
         message_id: number,
         from?: { id: number; first_name?: string; username?: string },
+        text?: string,
+        caption?: string,
+        forum_topic_created?: object,
     },
     text: string,
     caption?: string,

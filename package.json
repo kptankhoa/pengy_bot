@@ -10,7 +10,7 @@
     "types": "wrangler types",
     "typecheck": "tsc",
     "lint": "eslint . --ext .ts,.tsx --fix",
-    "test": "node --test src/utils/split-text.test.ts"
+    "test": "node --test src/utils/split-text.test.ts src/utils/react-request.test.ts"
   },
   "author": "kptankhoa",
   "license": "ISC",
