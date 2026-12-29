@@ -172,15 +172,19 @@ export const handleMessageRequest = async (chatHistory: ChatMessage[], chatMode:
 
 const REACTION_BUDGET_MS = 8_000;
 
-export const pickReaction = async (text: string): Promise<string | undefined> => {
+// Emoji variation selectors are invisible and LLMs often drop them
+const bareEmoji = (text: string) => text.replace(/\uFE0F/g, '').trim();
+
+// With stickers, picks one of their emoji instead of a Telegram reaction
+export const pickReaction = async (text: string, stickers: string[] = []): Promise<string | undefined> => {
   await loadChatBots();
   const messages: ChatMessage[] = [
-    { role: RoleEnum.SYSTEM, content: getReactionPrompt(getChatBot('pengy').systemGuide), name: 'system' },
+    { role: RoleEnum.SYSTEM, content: getReactionPrompt(getChatBot('pengy').systemGuide, stickers), name: 'system' },
     { role: RoleEnum.USER, content: text.slice(0, 1000), name: 'user' }
   ];
   const request = { messages, max_tokens: defaultMaxTokens, ...completeRequestConfig };
   const { content } = await getReplyMessage(request, getUsedTokens(messages, 0), Date.now(), REACTION_BUDGET_MS);
   console.log(`reaction verdict: ${content?.trim().slice(0, 50)}`);
   // Anything else (NONE, chatter, the default error reply) means no reaction
-  return REACTIONS.find((emoji) => emoji === content?.trim());
+  return (stickers.length ? stickers : REACTIONS).find((emoji) => bareEmoji(emoji) === bareEmoji(content ?? ''));
 };

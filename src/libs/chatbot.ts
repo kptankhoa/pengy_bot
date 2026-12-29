@@ -83,6 +83,8 @@ export const handleUpdate = async (update: { message?: Message; edited_message?:
 };
 
 const REACTION_COOLDOWN_MS = 3 * 60_000;
+// Share of judged messages that may get a sticker instead of an emoji reaction
+const STICKER_CHANCE = 0.2;
 // shortcut: per-isolate cooldown, move to Firestore if reactions come too often
 const lastReactionAt = new Map<number, number>();
 
@@ -91,13 +93,20 @@ const reactToMessage = async (msg: Message) => {
   const onCooldown = () => Date.now() - (lastReactionAt.get(chatId) ?? 0) < REACTION_COOLDOWN_MS;
   // Very short messages ("ok", "haha") aren't worth an LLM call
   if (msg.text.trim().length < 10 || onCooldown()) return;
-  const emoji = await pickReaction(msg.text);
+  const useSticker = Math.random() < STICKER_CHANCE;
+  if (useSticker) await loadStickers().catch(console.error);
+  const emoji = await pickReaction(msg.text, useSticker ? [...pepeStickerMap.keys()] : []);
   // Another message may have got a reaction while the LLM was thinking
   if (!emoji || onCooldown()) return;
   lastReactionAt.set(chatId, Date.now());
-  const target = `${emoji} to message ${msg.message_id} in ${chatId}`;
+  const stickerId = useSticker && pepeStickerMap.get(emoji);
+  const target = `${stickerId ? 'with sticker ' : ''}${emoji} to message ${msg.message_id} in ${chatId}`;
   try {
-    await bot.setMessageReaction(chatId, msg.message_id, emoji);
+    if (stickerId) {
+      await bot.sendSticker(chatId, stickerId, { reply_to_message_id: msg.message_id });
+    } else {
+      await bot.setMessageReaction(chatId, msg.message_id, emoji);
+    }
     console.log(`reacted ${target}`);
   } catch (error: any) {
     // error.message carries Telegram's own description
