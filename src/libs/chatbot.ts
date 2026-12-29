@@ -95,7 +95,14 @@ const reactToMessage = async (msg: Message) => {
   // Another message may have got a reaction while the LLM was thinking
   if (!emoji || onCooldown()) return;
   lastReactionAt.set(chatId, Date.now());
-  await bot.setMessageReaction(chatId, msg.message_id, emoji);
+  const target = `${emoji} to message ${msg.message_id} in ${chatId}`;
+  try {
+    await bot.setMessageReaction(chatId, msg.message_id, emoji);
+    console.log(`reacted ${target}`);
+  } catch (error: any) {
+    // error.message carries Telegram's own description
+    console.error(`failed to react ${target}: ${error.message}`);
+  }
 };
 
 const run = async (msg: Message) => {

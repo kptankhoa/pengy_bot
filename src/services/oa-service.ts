@@ -180,6 +180,7 @@ export const pickReaction = async (text: string): Promise<string | undefined> =>
   ];
   const request = { messages, max_tokens: defaultMaxTokens, ...completeRequestConfig };
   const { content } = await getReplyMessage(request, getUsedTokens(messages, 0), Date.now(), REACTION_BUDGET_MS);
+  console.log(`reaction verdict: ${content?.trim().slice(0, 50)}`);
   // Anything else (NONE, chatter, the default error reply) means no reaction
   return REACTIONS.find((emoji) => emoji === content?.trim());
 };
