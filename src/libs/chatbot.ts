@@ -1,5 +1,5 @@
 import { STICKER_SET, telegramToken } from 'const/settings';
-import { Message } from 'models';
+import { Message, RoleEnum } from 'models';
 import { handleTextMessage } from 'libs/message-handler';
 import { NOTI_GROUP_ID, pepeStickerMap } from 'const/chat';
 import { Sticker } from 'models/sticker';
@@ -8,7 +8,7 @@ import {
   ensureChatConfig,
   loadChatConfigs,
 } from 'libs/firebase';
-import { getGroupBlocklist, loadChatBots, pickReaction } from 'services';
+import { addNewMessage, getGroupBlocklist, loadChatBots, pickReaction, setBotReplyIdMode } from 'services';
 import { createBot } from 'libs/telegram';
 import { cached } from 'utils/cache-util';
 import { getReactRequest } from 'utils/react-request';
@@ -108,9 +108,11 @@ const reactToMessage = async (msg: Message, request?: ReturnType<typeof getReact
   lastReactionAt.set(chatId, Date.now());
   const stickerId = useSticker && pepeStickerMap.get(emoji);
   const target = `${stickerId ? 'with sticker ' : ''}${emoji} to message ${messageId} in ${chatId}`;
+  let stickerMessageId: number | undefined;
   try {
     if (stickerId) {
-      await bot.sendSticker(chatId, stickerId, { reply_to_message_id: messageId });
+      const sent: Message = await bot.sendSticker(chatId, stickerId, { reply_to_message_id: messageId });
+      stickerMessageId = sent.message_id;
     } else {
       await bot.setMessageReaction(chatId, messageId, emoji);
     }
@@ -118,7 +120,21 @@ const reactToMessage = async (msg: Message, request?: ReturnType<typeof getReact
   } catch (error: any) {
     // error.message carries Telegram's own description
     console.error(`failed to react ${target}: ${error.message}`);
+    return;
   }
+  // Give the default character the context, so it can follow up when someone replies
+  const { from, text: subjectText, caption } = subject ?? msg;
+  const now = Date.now();
+  await Promise.all([
+    addNewMessage(chatId, 'pengy', messageId, {
+      name: from?.username || from?.first_name || '',
+      content: subjectText ?? caption ?? '(no text)',
+      role: RoleEnum.USER
+    }, now),
+    // A bare emoji is also how the character's own sticker replies are stored; reactions have no message id
+    addNewMessage(chatId, 'pengy', stickerMessageId ?? `${messageId}_reaction`, { name: 'pengy', content: emoji, role: RoleEnum.ASSISTANT }, now + 1),
+    stickerMessageId && setBotReplyIdMode(chatId, stickerMessageId, 'pengy')
+  ]);
 };
 
 const run = async (msg: Message) => {

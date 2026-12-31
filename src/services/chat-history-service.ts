@@ -19,7 +19,7 @@ export const getChatHistory = async (chatId: number, mode: string): Promise<Chat
   return newChatHistory;
 };
 
-export const addNewMessage = async (chatId: number, mode: string, msgId: number, msg: ChatMessage, timestamp: number) => {
+export const addNewMessage = async (chatId: number, mode: string, msgId: number | string, msg: ChatMessage, timestamp: number) => {
   const historyId = getChatHistoryKey(chatId, mode);
   const messageRef = doc(db, collectionName.chat_history, historyId, collectionName.message, msgId.toString());
   const historyRef = doc(db, collectionName.chat_history, historyId);
